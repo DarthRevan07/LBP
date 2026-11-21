@@ -1,1 +1,12 @@
 .lbp/
+data/
+results/
+__pycache__/
+.pytest_cache/
+writeup/*.aux
+writeup/*.log
+writeup/*.fls
+writeup/*.fdb_latexmk
+writeup/*.bbl
+writeup/*.blg
+writeup/*.out

@@ -1,0 +1,35 @@
+# Every threshold that changes a biological number lives here, so the sensitivity sweep is a config sweep.
+preprocess:
+  target_voxel_um: null        # null -> min of native voxel size; sweep {null, 0.162, 0.216, 0.325} for Allen (native 0.108)
+  connectivity: 26             # component connectivity (6 faces / 18 +edges / 26 +corners); sweep {6, 18, 26}
+  min_tip_length_um: 0.5       # spur pruning; sweep {0.25, 0.5, 1.0}
+  junction_radius_um: 0.3      # junction-cluster merge; sweep {0.15, 0.3, 0.45}
+  tubule_radius_um: 0.2        # only for intensity segmentation (yeast movie)
+
+simulate:
+  segment_length_um: 0.5
+  n_segments: [100, 400]       # range of mass; match to observed total_length / segment_length
+  b1: 0.0167                   # 1/s  -> fission ~ once per minute per node; report it
+  b2: 0.0167
+  log10_c1_prior: [-4, 0]      # c1 = a1/b1, uniform prior in log10
+  log10_c2_prior: [-4, 0]      # c2 = a2/b2
+  record_dt_s: 5.0
+
+embed:
+  hidden: 64
+  out_dim: 32
+  n_layers: 4
+  epochs: 100
+  batch_size: 128
+  temperature: 0.2
+  seeds: [0, 1, 2, 3, 4]
+
+topology:
+  hks_t: [0.1, 1.0, 10.0]
+  pi_resolution: [20, 20]
+
+ergodicity:
+  autocorr_c: 5.0
+  n_perm: 2000
+  abc_sims: 20000
+  abc_accept_frac: 0.01

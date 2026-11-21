@@ -1,0 +1,334 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,tabularx,enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xcolor}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}[proposition]{Lemma}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[TODO: #1]}}
+
+\title{Population and Time-Average Views of Mitochondrial Networks:\\
+\large A Fission--Fusion Null Model, Invariant Embeddings, and a Calibrated Ergodicity Test}
+\author{Tanmay Bakshi}
+\date{Draft of 20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Mitochondria in most cells form networks that are continually remodelled by fission and
+fusion~\cite{lewis2023lens}. Imaging data now cover hundreds of thousands of cells, but each cell
+is usually seen once~\cite{viana2023hipsc}. The few movies of single cells
+are short~\cite{wang2023mitotnt,lefebvre2025nellie}. This raises a question that is rarely posed
+precisely: \emph{when does the variability of networks across a population tell us what a single
+cell does over time?} We cast it as an ergodicity question about a family of continuous-time
+Markov chains on graphs. We split it into three separately testable claims: homogeneity, ergodicity of each cell,
+and observation time long relative to mixing. We build a pipeline that maps 3D images to
+networks, networks to permutation-invariant embeddings, and embeddings and trajectories to
+topological summaries. Every stage is validated on a fission--fusion simulator with known
+parameters before it is applied to the Allen WTC-11 hiPSC dataset~\cite{viana2023hipsc}, budding
+yeast networks~\cite{viana2020yeast}, and a short 3D yeast movie~\cite{lefebvre2025nellie}.
+\end{abstract}
+
+\section{Questions and hypotheses}\label{sec:questions}
+
+\begin{enumerate}[label=\textbf{Q\arabic*.},leftmargin=*]
+\item \textbf{Representational space.} What low-dimensional space do mitochondrial networks of
+  a population occupy, and do learned graph embeddings carry information beyond classical,
+  exactly invariant descriptors (tip and junction densities, cycle rank, Laplacian heat trace)?
+\item \textbf{Population variability.} How much of the variance in network state across cells is
+  explained by cell state (cell-cycle stage, colony position), by mitochondrial mass, and by field
+  of view (technical)?
+\item \textbf{Steady state.} Is the population consistent with a \emph{single} stationary law of
+  a fission--fusion chain, varying across cells only through mitochondrial mass?
+\item \textbf{Ergodicity.} Does the distribution over a population equal the time-distribution of
+  one cell, and what observation time is needed to tell?
+\end{enumerate}
+
+Each question is paired with a falsifiable hypothesis:
+\begin{description}[leftmargin=1.5em]
+\item[H1 (baseline sufficiency).] Linear probes of cell state from learned embeddings do not exceed
+  probes from handcrafted invariants (Sec.~\ref{sec:invariants}) by more than seed-to-seed spread.
+\item[H2 (mass-only mixture).] The population law equals $\int \pi_{\theta, N}\, dP(N)$ for one
+  shared rate vector $\theta$, where $N$ is the observed mitochondrial mass (Sec.~\ref{sec:mixture}).
+\item[H3 (homogeneous ergodicity).] The heterogeneity ratio $R$ of Sec.~\ref{sec:ergodicity} is
+  consistent with $1$.
+\end{description}
+\noindent Rejecting H1 justifies the GNN. Rejecting H2 means rates differ between cells, or the
+model is misspecified. H3 can only be tested where movies are long compared with the
+autocorrelation time, and we report when they are not.
+
+\paragraph{Relation to prior work.}
+Lewis and Marshall review graph and persistent-homology descriptions of mitochondrial
+networks~\cite{lewis2023lens}. Mostov et al.\ represent fission/fusion operations
+algebraically~\cite{mostov2025algebra}. Sukhorukov et al.\ introduced the node-degree fission--fusion
+model and its percolation behaviour~\cite{sukhorukov2012}. Holt et al.\ add space and mechanics, and
+quantify long-time structural memory through autocorrelation~\cite{holt2024}; that is the closest work
+to Q4. Viana et al.\ related fission/fusion perturbations to yeast network topology~\cite{viana2020yeast}.
+\todo{Literature search before claiming novelty for: (i) the population-vs-time decomposition
+with calibrated test, (ii) zigzag barcodes of fission--fusion trajectories, (iii) expressivity
+analysis of GNNs on mitochondrial graphs.}
+
+\section{Data}\label{sec:data}
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lXXl@{}}
+\toprule
+Source & Content & Voxel / time & Role \\
+\midrule
+Allen WTC-11 hiPSC v1~\cite{viana2023hipsc} & $>2\times10^5$ live hiPS cells in 3D, 25 tagged structures; TOMM20 line for mitochondria; per-cell segmentations, cell-cycle stage & crops at $0.108\,\mu$m (as used by the Allen analysis code) & population (Q1--Q3) \\
+Viana et al.\ 2020~\cite{viana2020yeast,viana2020data} & budding-yeast networks in MitoGraph format; fission/fusion perturbations & \todo{from data} & population (Q2--Q3) \\
+Nellie sample~\cite{lefebvre2025nellie} & one 3D movie of yeast mitochondria, $(T,Z,Y,X)=(30,17,192,279)$ & $0.0655\times0.0655\times0.25\,\mu$m, $\Delta t=4.54$\,s & single cells over time (Q4 pilot) \\
+Simulator (Sec.~\ref{sec:model}) & stationary snapshots and trajectories with known $(\theta,N)$ & arbitrary & validation of every method \\
+\bottomrule
+\end{tabularx}
+\caption{Data. Cryo-EM/ET is excluded: a FIB-milled lamella (${\sim}150$--$300$\,nm thick) holds a
+fragment of the network, and every quantity here is a whole-network quantity.}
+\end{table}
+
+The Nellie movie lasts $\approx 2.3$\,min. Fission and fusion events occur on a minutes timescale,
+so this movie is short compared with the mixing time it is meant to probe. We report $T/\tau$ per cell and draw
+no ergodicity conclusion where $T/\tau$ is small (Sec.~\ref{sec:ergodicity}).
+
+\section{From images to networks}\label{sec:preprocess}
+
+A network is an undirected multigraph $G=(V,E)$ embedded in $\R^3$. Nodes are tips (degree 1)
+and junctions (degree $\ge3$). Each edge carries arc length $\ell_e$ ($\mu$m) and mean width $w_e$. Degree-2
+nodes are contracted, except for one anchor per isolated loop. Self-loops and parallel edges are kept, because
+they carry cycle rank $\beta_1 = |E|-|V|+\beta_0$.
+
+The pipeline is: isotropic resampling, then (for raw intensities) tubularity filtering and thresholding,
+then cavity filling, then 3D skeletonisation, then branch extraction (skan), then three corrections. The corrections
+are merging junction clusters within radius $r_J$, iteratively pruning tip edges shorter than
+$\ell_{\min}$, and contracting degree-2 nodes. Cavity filling matters because TOMM20 labels the
+\emph{outer} membrane: a thick mitochondrion can segment as a hollow shell, and a shell skeletonises
+into spurious cycles. Fragments made of a single tip-tip edge are never pruned: they are biology.
+
+\begin{remark}[What the image can and cannot resolve]
+Spinning-disk resolution (${\sim}250$\,nm laterally) is comparable to tubule diameter. Two tubules
+passing within that distance merge into a false junction, and they create a false cycle. So $\beta_1$ and the
+junction count are upper-biased in dense perinuclear regions. We report all results as a sweep over
+$(r_J,\ell_{\min})$, and compare against the radial node function of Sec.~\ref{sec:topology} to
+localise where the counts come from.
+\end{remark}
+
+Unit tests on synthetic phantoms (straight tube, Y-junction, ring, hollow tube) pin the expected graphs. On the ring,
+voxel-path arc length overestimates the true length by ${\approx}5\%$, which bounds the length bias.
+
+\section{A fission--fusion null model}\label{sec:model}
+
+\begin{definition}[Non-spatial fission--fusion chain~\cite{sukhorukov2012}]
+Fix $N$ unit segments with $2N$ labelled ends. A state $x\in\mathcal S_N$ is a partition of the ends
+into blocks (nodes) of size 1, 2 or 3. With $n_k(x)$ the number of blocks of size $k$,
+\(2N = n_1+2n_2+3n_3\). Transitions occur at mass-action rates:
+\[
+(1)+(1)\xrightarrow{a_1}(2),\quad (1)+(2)\xrightarrow{a_2}(3),\quad (2)\xrightarrow{b_1}(1)+(1),\quad (3)\xrightarrow{b_2}(1)+(2),
+\]
+per eligible pair (fusions) or per block (fissions). The ratios $c_1=a_1/b_1$ and $c_2=a_2/b_2$ and $N$ set the
+stationary state; $b_1$ sets the clock.
+\end{definition}
+
+\begin{proposition}[Unique stationary law and ergodic averages]\label{prop:ergodic}
+If $a_1,a_2,b_1,b_2>0$, the chain on $\mathcal S_N$ has a unique stationary distribution
+$\pi_{\theta,N}$, $\theta=(c_1,c_2,b_1)$. For every initial state and every $f:\mathcal S_N\to\R$,
+$\frac1T\int_0^T f(X_t)\,dt \to \E_{\pi_{\theta,N}} f$ almost surely as $T\to\infty$.
+\end{proposition}
+\begin{proof}
+$\mathcal S_N$ is finite. \emph{Irreducibility:} from any state, fissions ($b_1,b_2>0$) reach the fully
+fragmented state $F$ (every block a singleton). From $F$, any target partition is reached by
+building each block in turn. A pair $\{i,j\}$ needs one tip-tip fusion. A triple $\{i,j,k\}$ needs
+a tip-tip fusion of $i,j$ followed by a tip-side fusion of $k$. Each step has positive rate. A finite
+irreducible continuous-time chain has a unique stationary distribution and satisfies the ergodic
+theorem~\cite[Ch.~3]{norris1997}.
+\end{proof}
+
+\begin{remark}
+Proposition~\ref{prop:ergodic} is a statement about \emph{one} cell with fixed $(\theta,N)$. A
+population has a law over $(\theta,N)$, and that law is the source of the gap between snapshots and
+time averages (Sec.~\ref{sec:ergodicity}). Whether the chain is reversible is not claimed here; it
+can be checked numerically on small $N$ with Kolmogorov's criterion. With spatial transport
+added, the dynamics are argued to be non-equilibrium~\cite{holt2024}.
+\end{remark}
+
+Simulation uses Gillespie's direct method~\cite{gillespie1977}. The propensities
+$a_1\binom{n_1}{2}$, $a_2 n_1 n_2$, $b_1 n_2$ and $b_2 n_3$ depend only on counts, and participants are drawn uniformly. Burn-in
+is determined empirically, as the time after which running means from three different initial
+states agree within Monte-Carlo error.
+
+\section{Invariant descriptors and learned embeddings}\label{sec:invariants}
+
+\paragraph{Baseline.} The baseline descriptor $\phi(G)$ concatenates tip and junction densities, $\beta_0$, $\beta_1$,
+total length, length fraction of the largest component, edge-length mean and CV, and the
+log heat-trace signature $h(t)=\sum_k e^{-t\lambda_k}$ of the normalised Laplacian on a log grid of
+$t$~\cite{tsitsulin2018netlsd}. All of these are exactly invariant to node relabelling and to rigid motions. The
+heat trace is spectral, so cospectral graphs collide.
+
+\paragraph{Encoders.} (i) \emph{Deep Sets over edges}~\cite{zaheer2017deepsets}:
+$z=\rho\big(\sum_e \varphi(\log\ell_e, w_e, \min(d_u,d_v), \max(d_u,d_v))\big)$, a ``bag of tubules''
+that sees no connectivity beyond endpoint degrees. (ii) \emph{GINE}~\cite{xu2019gin,hu2020pretrain}:
+message passing with edge attributes, sum readout over layers. Raw coordinates are never used as input.
+Rotation-invariant geometric inputs (lengths, widths, distance to the cell centroid) are.
+
+\begin{proposition}[Regular cores are invisible to message passing]\label{prop:wl}
+Let $G,H$ be $d$-regular graphs on $n$ nodes, carrying constant node features and edge features, such that
+every node's multiset of incident edge features is the same multiset $W$. Then every message-passing network
+with sum aggregation and sum readout satisfies $f(G)=f(H)$.
+\end{proposition}
+\begin{proof}
+By induction on layers, all node states are equal in both graphs. Each node aggregates the same
+multiset of (neighbour state, edge feature) pairs, namely $\{(h^{(t)},w):w\in W\}$. The readout is $n$ times a
+common vector.
+\end{proof}
+After contracting degree-2 nodes, the core of a mitochondrial network is close to cubic.
+Proposition~\ref{prop:wl} therefore bites: with topology alone, the triangular prism and $K_{3,3}$ (both
+cubic on six nodes, one with triangles and one bipartite) get identical embeddings. This matches the 1-WL bound
+of~\cite{xu2019gin,morris2019wl}. Edge lengths separate them only when they break \emph{local} regularity.
+The test suite contains both the collision and the separation.
+
+\paragraph{Training and benchmark.} Encoders are trained contrastively~\cite{you2020graphcl}, with
+augmentations restricted to measurement nuisances: length jitter, and adding or removing spurs below
+$\ell_{\min}$. Edits resembling fission or fusion are forbidden, because invariance to them would erase the signal.
+The benchmark is a cross-validated linear probe. On simulated data the targets are the ground truth
+$(\log c_1,\log c_2,N)$; on Allen data they are cell-cycle stage and colony position, with folds grouped by field of
+view. Every number is reported as mean $\pm$ s.d.\ over 5 seeds, next to the baseline $\phi$.
+
+\section{Topological summaries}\label{sec:topology}
+
+\paragraph{One network.} For a node function $f$ we compute the extended persistence of the lower-star filtration
+on the barycentrically subdivided graph~\cite{cohensteiner2009extended}. Subdivision removes
+self-loops and parallel edges without changing the homeomorphism type. Two choices of $f$ are used: the heat kernel signature
+$\mathrm{HKS}_t(v)=\sum_k e^{-t\lambda_k}\phi_k(v)^2$, which is intrinsic and also applies to simulated graphs~\cite{carriere2020perslay},
+and the distance to the cell centroid, which captures perinuclear versus peripheral organisation. Extended $H_1$
+pairs are loops, extended$^+$ $H_0$ pairs are components, and ordinary $H_0$ / relative $H_1$ pairs are branches. The
+diagram is stable under perturbations of $f$, but it is not a complete invariant.
+
+\paragraph{The population.} Rips persistence of the (landmarked) embedding cloud is used to
+distinguish discrete states (long $H_0$ bars), a continuum, or loops (for example cell-cycle-driven
+$H_1$). Bar lengths are compared with a covariance-matched Gaussian null.
+
+\paragraph{One cell over time: zigzag persistence.}
+A trajectory gives complexes $K_0,K_1,\dots,K_m$ and the zigzag
+$K_0\hookrightarrow K_0\cup K_1 \hookleftarrow K_1 \hookrightarrow\cdots$. Applying $H_p(-;\mathbb F_2)$
+yields a finite-dimensional representation of a type-$A_{2m+1}$ quiver with alternating orientation.
+By Gabriel's theorem~\cite{gabriel1972} it decomposes, uniquely up to isomorphism, into interval
+representations $\bigoplus_j \mathbb I[b_j,d_j]$, which is the zigzag barcode~\cite{carlsson2010zigzag}. An $H_0$
+bar is a network fragment, from the event that creates it to the event that ends it; an $H_1$ bar is a loop.
+Computing this barcode requires complexes on a common vertex set, which the following construction gives exactly
+for simulated trajectories.
+
+\begin{lemma}[Nerve complex of a fission--fusion state]\label{lem:nerve}
+Cut every segment into three closed arcs $p_{i,0},p_{i,1},p_{i,2}$. Let $K(x)$ have vertices
+$\{p_{i,r}\}$, the edges $p_{i,0}p_{i,1}$ and $p_{i,1}p_{i,2}$, and, for every node of $x$, the full simplex on
+the end-arcs meeting there. Then $K(x)$ is the nerve of a good closed cover of the network, and so
+$K(x)\simeq G(x)$.
+\end{lemma}
+\begin{proof}
+Two distinct arcs meet in at most one point: arcs of one segment meet only at the internal cut points, or at the
+node joining $p_{i,0}$ and $p_{i,2}$ if the segment closes on itself. Arcs of different
+segments meet only at a shared node. Three arcs share a point only at a degree-3 node. So every non-empty
+intersection is a point, the cover is good, and the nerve theorem for finite closed covers by
+subcomplexes~\cite{bjorner1995} applies.
+\end{proof}
+With two arcs per segment the lemma fails for a segment whose two ends fuse. With whole segments it fails for two
+segments sharing both ends. The test suite contains both cases. For image time series, a common
+vertex set requires tracking~\cite{wang2023mitotnt,lefebvre2025nellie}; that extension is
+out of scope for the weekend.
+
+\section{Population versus time average}\label{sec:ergodicity}
+
+Let cell $c$ have stationary law $\pi_c$ on embeddings $z\in\R^d$, with mean $\mu_c$ and per-coordinate
+variance $\sigma_c^2$. A snapshot of the population samples the mixture $P_{\text{pop}}=\E_c[\pi_c]$, whereas a movie of
+cell $c$ samples $\pi_c$. Equality for typical $c$ requires (a) $\pi_c$ not to depend on $c$, (b) ergodicity
+(Proposition~\ref{prop:ergodic} for the model), and (c) $T\gg\tau$, where
+$\tau=1+2\sum_{k\ge1}\rho_k$ is the integrated autocorrelation time in samples~\cite{sokal1997}.
+
+\paragraph{Heterogeneity ratio.} Let $m_c$ be the time mean of $T_c$ samples from a stationary start. Then
+$\E[m_c\mid c]=\mu_c$ and $\Var(m_c\mid c)\approx\sigma_c^2\tau_c/T_c$. By the law of total variance,
+\begin{equation}
+\Var(m_c)=\Var_c(\mu_c)+\E_c\!\left[\sigma_c^2\tau_c/T_c\right],\qquad
+R \coloneqq \frac{\widehat{\Var}_c(m_c)}{\widehat{\E}_c[\hat\sigma_c^2\hat\tau_c/T_c]}
+\approx 1+\frac{\Var_c(\mu_c)}{\E_c[\sigma_c^2\tau_c/T_c]}.
+\end{equation}
+Here $R\approx1$ under homogeneity and $R\gg1$ under heterogeneity of means. Heterogeneity is
+detectable only when $\Var_c(\mu_c)$ is not small compared with $\sigma^2\tau/T$, which makes the
+required movie length explicit. $\tau$ is estimated with Sokal's adaptive window
+(emcee~\cite{foremanmackey2013emcee}). The null is calibrated by simulating homogeneous populations with
+matched $T_c$. Equal means are necessary but not sufficient for $P_{\text{pop}}=\pi_c$.
+
+\paragraph{Distributional test.} We compare a population snapshot with the time samples of one cell
+using unbiased MMD~\cite{gretton2012mmd}, after thinning the trajectory to one sample per $\lceil2\tau\rceil$.
+Without thinning the permutation null is anti-conservative. The effective sample size ${\approx}T/2\tau$
+is reported.
+
+\paragraph{Mass-only mixture (H2).}\label{sec:mixture} Per cell, the mass $N_c$ is estimated as
+$\sum_e\ell_e/\ell_0$. Rates are fitted per cell by rejection ABC~\cite{beaumont2002abc} on
+scale-free summaries at the cell's own $N_c$, and a pooled $\hat\theta$ is formed. One stationary graph is then simulated
+per observed $N_c$ at $\hat\theta$ and embedded with the same encoder, and compared with the observed embeddings by MMD,
+with the null calibrated by repeated simulation. Rejection indicates rate heterogeneity or model
+misspecification, and we state that the test cannot distinguish the two.
+
+\section{Experiments}\label{sec:experiments}
+
+\begin{description}[leftmargin=1.5em]
+\item[E1 Simulator validation.] Grid over $(\log c_1,\log c_2)\times N$:
+  (a) stationary phase diagram of giant-component fraction and $\beta_1/N$;
+  (b) probe recovery of $(\log c_1,\log c_2,N)$ from $\phi$, Deep Sets and GINE;
+  (c) size and power of $R$ and of the MMD test as functions of $T/\tau$ and heterogeneity;
+  (d) zigzag $H_0$/$H_1$ bar-length distributions as functions of the rates.
+\item[E2 Allen hiPSC.] Variance decomposition of $z$ by cell stage, colony position and FOV;
+  Rips persistence of the cloud; per-cell ABC; H2 test.
+\item[E3 Yeast (Viana 2020).] As E2, across the fission/fusion conditions present in the data.
+\item[E4 Yeast movie.] Per-cell $\tau$ and $T/\tau$ in the Nellie movie. Within-cell temporal variance
+  is compared with between-cell variance in E3 only qualitatively, because the strains and imaging differ.
+\end{description}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lccc@{}}\toprule
+Probe target (E1, simulated) & invariants $\phi$ & Deep Sets & GINE \\\midrule
+$\log c_1$ ($R^2$) & \todo{} & \todo{} & \todo{} \\
+$\log c_2$ ($R^2$) & \todo{} & \todo{} & \todo{} \\
+$N$ ($R^2$) & \todo{} & \todo{} & \todo{} \\\midrule
+Allen cell stage (bal.\ acc., GroupKFold by FOV) & \todo{} & \todo{} & \todo{} \\
+Allen colony edge vs.\ interior (AUC) & \todo{} & \todo{} & \todo{} \\\bottomrule
+\end{tabular}
+\caption{H1. Mean $\pm$ s.d.\ over 5 seeds.}
+\end{table}
+
+\section{Threats to validity}
+\begin{itemize}[leftmargin=*]
+\item \textbf{Optical merging} inflates junctions and $\beta_1$ (Sec.~\ref{sec:preprocess}). Mitigation: threshold
+  sweeps, radial localisation, and agreement between two segmenters on the yeast movie.
+\item \textbf{Mass confound.} Most counts scale with mitochondrial mass, so we use densities, and in H2 we condition on $N_c$.
+\item \textbf{Non-independence.} Cells from one FOV share imaging conditions, so splits are grouped by FOV.
+\item \textbf{Model misspecification.} The simulator has no space, transport, biogenesis or mitophagy. H2
+  is a test of this model, not of all fission--fusion dynamics~\cite{holt2024}.
+\item \textbf{Short movies.} Ergodicity claims are made only where $T/\tau$ is large.
+\end{itemize}
+
+\section{Weekend plan and scope}
+\begin{tabular}{@{}lp{0.78\linewidth}@{}}\toprule
+Sat AM & invariants and graph simplification; their unit tests pass \\
+Sat PM & image $\to$ graph on phantoms, then on the Nellie movie; threshold sweep \\
+Sat eve & simulator; bookkeeping tests; burn-in; E1(a) \\
+Sun AM & ergodicity module and zigzag; E1(c), E1(d) \\
+Sun PM & Allen subset to graphs; baseline probes (E2 with $\phi$); E4 \\
+Sun eve & encoders if time allows (E1(b)); fill in this report \\\bottomrule
+\end{tabular}
+
+\noindent\textbf{Minimum viable result by Sunday:} E1(a,c), E2 with the baseline descriptor, and E4,
+each with its stated caveats. GINE results and H2 are explicitly allowed to spill over into the following week.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}

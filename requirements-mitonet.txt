@@ -1,0 +1,2 @@
+# Superseded: the full environment lives in requirements.txt.
+-r requirements.txt

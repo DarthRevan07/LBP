@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -in napari requirements*.txt pyproject.toml; rm visualizer/interactive_viewer.ipynb)"
+    ],
+    "additionalDirectories": [
+      "/Users/tanmaybakshi/PycharmProjects/LBP/visualizer"
+    ]
+  }
+}

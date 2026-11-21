@@ -1,0 +1,11 @@
+[project]
+name = "mitonet"
+version = "0.0.1"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["mitonet"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+markers = ["slow: long simulations (deselect with -m 'not slow')"]
