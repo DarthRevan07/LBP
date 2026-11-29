@@ -1,0 +1,22 @@
+# GAT (mitochondria-only node inputs) + persistent-homology cell features, 3 seeds each, vs the same GAT without them.
+#   .lbp/bin/python scripts/run_queue.py --config configs/learn/gat_ph.yaml --wandb
+#   .lbp/bin/python scripts/status.py --watch --queues 2
+name: gatph
+parallel: 2
+threads_per_job: 3
+
+common: {data.dataset: outputs/learn/datasets/full, data.split_file: auto, "data.node_features": "[compact_mito]",
+         embedding.use_coords: false}
+bases:
+  gat: {config: configs/learn/gat.yaml, set: {model.layers: 2, model.dropout: 0.2, train.epochs: 200, train.batch_size: 32,
+                                             train.lr: 0.005, train.warmup_epochs: 10, train.patience: 60, train.grad_clip: auto}}
+jobs:
+  base_s0:    {base: gat, set: {run.seed: 0}}
+  ph_s0:      {base: gat, set: {model.extras: ph, run.seed: 0}}
+  descph_s0:  {base: gat, set: {model.extras: descriptors+ph, run.seed: 0}}
+  base_s1:    {base: gat, set: {run.seed: 1}}
+  ph_s1:      {base: gat, set: {model.extras: ph, run.seed: 1}}
+  descph_s1:  {base: gat, set: {model.extras: descriptors+ph, run.seed: 1}}
+  base_s2:    {base: gat, set: {run.seed: 2}}
+  ph_s2:      {base: gat, set: {model.extras: ph, run.seed: 2}}
+  descph_s2:  {base: gat, set: {model.extras: descriptors+ph, run.seed: 2}}

@@ -1,0 +1,33 @@
+# Underfitting diagnostics for the mitochondria-only graph models (ablation tier "mito": 12 node descriptors, no
+# coordinates). Every job = its base config + `common` + `bases.<base>` + its own overrides, on the frozen split.
+#   .lbp/bin/python scripts/run_queue.py --config configs/learn/diagnostics.yaml [--parallel 3] [--wandb]
+#   .lbp/bin/python scripts/status.py --watch          # live tracker in another terminal
+
+name: diag
+parallel: 3
+threads_per_job: 4
+
+common: {data.dataset: outputs/learn/datasets/full, data.split_file: auto, "data.node_features": "[compact_mito]",
+         embedding.use_coords: false}
+
+bases:
+  gcn: {config: configs/learn/gcn_v2.yaml, set: {}}
+  gat: {config: configs/learn/gat.yaml, set: {model.layers: 2, model.dropout: 0.2, train.epochs: 200, train.batch_size: 32,
+                                             train.lr: 0.005, train.warmup_epochs: 10, train.patience: 60, train.grad_clip: auto}}
+
+# memorise: can the model fit 200 training cells at all? (no regularisation, no early stopping)
+# capacity: wider and deeper, no dropout. mean: size-independent pooling. counts / hybrid: per-cell inputs appended.
+mem: &mem {data.train_subset: 200, model.dropout: 0.0, embedding.dropout: 0.0, train.weight_decay: 0.0, train.epochs: 300, train.patience: 300}
+cap: &cap {model.hidden: 256, model.layers: 4, model.dropout: 0.0, embedding.dropout: 0.0, train.epochs: 300, train.patience: 100}
+
+jobs:
+  mem_gcn:    {base: gcn, set: *mem}
+  mem_gat:    {base: gat, set: *mem}
+  cap_gcn:    {base: gcn, set: *cap}
+  cap_gat:    {base: gat, set: *cap}
+  mean_gcn:   {base: gcn, set: {model.cell_pool: mean}}
+  mean_gat:   {base: gat, set: {model.cell_pool: mean}}
+  counts_gcn: {base: gcn, set: {model.extras: counts}}
+  counts_gat: {base: gat, set: {model.extras: counts}}
+  hybrid_gcn: {base: gcn, set: {model.extras: descriptors}}
+  hybrid_gat: {base: gat, set: {model.extras: descriptors}}

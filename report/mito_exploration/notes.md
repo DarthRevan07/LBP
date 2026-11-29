@@ -1,0 +1,1 @@
+1. Mitochondrial organelle's behaviour has evolved to allow accurate transmission of its genome and to become responsive to the needs of the cell

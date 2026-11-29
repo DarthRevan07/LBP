@@ -20,7 +20,14 @@ def to_networkx(g: MitoGraph):
 
     Use MultiGraph, not Graph: Graph silently drops parallel edges and so changes beta_1.
     """
-    raise NotImplementedError
+    import networkx as nx
+
+    G = nx.MultiGraph()
+    G.add_nodes_from(range(g.n_nodes))
+    w = g.edge_width if g.edge_width is not None else np.full(g.n_edges, np.nan)
+    for (u, v), length, width in zip(g.edges, g.edge_length, w):
+        G.add_edge(int(u), int(v), length=float(length), width=float(width))
+    return G
 
 
 def betti_numbers(g: MitoGraph) -> tuple[int, int]:
@@ -28,7 +35,25 @@ def betti_numbers(g: MitoGraph) -> tuple[int, int]:
 
     Self-loops and parallel edges each contribute to beta_1. Hint: `nx.number_connected_components`.
     """
-    raise NotImplementedError
+    b0 = _n_components(g)
+    return b0, g.n_edges - g.n_nodes + b0
+
+
+def _component_of(g: MitoGraph) -> np.ndarray:
+    """Component index of every node (union-find on the edge list; isolated nodes are their own component)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    n = g.n_nodes
+    if n == 0:
+        return np.zeros(0, int)
+    e = np.asarray(g.edges, int).reshape(-1, 2)
+    A = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
+    return connected_components(A, directed=False)[1]
+
+
+def _n_components(g: MitoGraph) -> int:
+    return int(_component_of(g).max() + 1) if g.n_nodes else 0
 
 
 def scalar_features(g: MitoGraph) -> dict[str, float]:
@@ -42,7 +67,23 @@ def scalar_features(g: MitoGraph) -> dict[str, float]:
 
     Note: n_tips and n_junctions are degree-1 and degree>=3 node counts AFTER simplify.
     """
-    raise NotImplementedError
+    deg = np.bincount(np.asarray(g.edges, int).ravel(), minlength=g.n_nodes)  # a self-loop counts 2
+    b0, b1 = betti_numbers(g)
+    L = np.asarray(g.edge_length, float)
+    total = float(L.sum())
+    comp = _component_of(g)
+    if g.n_edges:
+        per_comp = np.bincount(comp[np.asarray(g.edges)[:, 0]], weights=L, minlength=b0)
+        giant = float(per_comp.max() / total) if total > 0 else np.nan
+        mean_l = float(L.mean())
+        cv = float(L.std() / mean_l) if mean_l > 0 else np.nan
+    else:
+        giant = mean_l = cv = np.nan
+    n_tips, n_junc = int((deg == 1).sum()), int((deg >= 3).sum())
+    return {"n_tips": n_tips, "n_junctions": n_junc, "beta0": b0, "beta1": b1, "total_length_um": total,
+            "giant_frac": giant, "mean_edge_length_um": mean_l, "cv_edge_length": cv,
+            "tips_per_um": n_tips / total if total > 0 else np.nan,
+            "junctions_per_um": n_junc / total if total > 0 else np.nan}
 
 
 def laplacian_spectrum(g: MitoGraph, normalized: bool = True) -> np.ndarray:

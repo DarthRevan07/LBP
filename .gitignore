@@ -10,3 +10,33 @@ writeup/*.fdb_latexmk
 writeup/*.bbl
 writeup/*.blg
 writeup/*.out
+
+# --- large or generated artefacts (rebuild with the scripts; see README / configs)
+outputs/
+runs/
+wandb/
+**/wandb/
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.pkl
+*.tfevents*
+
+# LaTeX build files (any report folder)
+report/**/*.aux
+report/**/*.log
+report/**/*.fls
+report/**/*.fdb_latexmk
+report/**/*.bbl
+report/**/*.blg
+report/**/*.out
+report/**/*.synctex.gz
+notebooks/**/*.aux
+notebooks/**/*.log
+
+# local / external
+third_party/
+Claude outputs/
+.DS_Store
+.ipynb_checkpoints/

@@ -1,0 +1,56 @@
+# Approach (ii): learned node embeddings (cell-frame coordinates + node descriptors) -> GCN -> piece/cell pooling.
+# .lbp/bin/python scripts/train_gnn.py --config configs/learn/gcn.yaml [--layers 4 --lr 3e-4 --device mps]
+
+run:
+  name: gcn
+  seed: 0
+  device: cpu             # auto | mps (Apple silicon GPU) | cuda | cpu  (cpu is faster for graphs this small)
+  out: runs
+
+data:
+  dataset: outputs/learn/datasets/pilot
+  node_features: [compact] # 18 de-duplicated local + topology + context features (mitonet.node_feats.COMPACT)
+                          # or groups: local | topology | density | context | rwse, single features ("local:width_um"),
+                          # set names (compact, morpho); [] = coordinates only
+  split: {val: 0.2, test: 0.2}
+  split_file: null        # frozen split: path, auto (= <dataset>/splits.json) or null (fresh split above)
+
+embedding:                # mitonet.nn.NodeEmbedder
+  use_coords: true        # nucleus-centred, long-axis-aligned coordinates -> Fourier features
+  n_freq: 16
+  freq_scale: 2.0
+  learn_freq: false
+  dim: 64
+  dropout: 0.1
+  augment_rotation: true  # random rotation about z + flip of the lateral axes on every training batch
+
+model:
+  arch: gcn
+  hidden: 128
+  layers: 3
+  dropout: 0.3
+  weighted: true          # edge weight = 1 / branch length
+  cell_pool: sum          # sum | attention | mean | max  (sum keeps network size; attention/mean average it away)
+  pieces: true            # pool nodes -> pieces -> cell (false: nodes -> cell)
+
+train:
+  epochs: 100
+  batch_size: 16
+  optimizer: adamw        # adamw | adam | sgd
+  lr: 0.003
+  momentum: 0.9           # sgd only
+  nesterov: true
+  betas: [0.9, 0.999]
+  weight_decay: 0.0001
+  scheduler: cosine       # cosine | plateau | none
+  patience: 30
+  class_weighted_loss: true
+  label_smoothing: 0.0
+  grad_clip: 1.0
+
+eval:
+  knn_k: 5                # R2: nearest neighbours for stage purity
+
+log:
+  wandb: false
+  project: mitonet

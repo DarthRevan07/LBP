@@ -1,0 +1,46 @@
+# Approach (i): per-cell heuristic features -> decision tree and MLP classifier.
+# .lbp/bin/python scripts/train_heuristic.py --config configs/learn/heuristic.yaml [--lr 0.01 --set model.layers=3]
+
+run:
+  name: heuristic
+  seed: 0
+  device: auto            # auto | mps (Apple silicon GPU) | cuda | cpu
+  out: runs               # TensorBoard logs + checkpoints go to runs/heuristic/<name>_<time>/
+
+data:
+  dataset: outputs/learn/datasets/pilot   # from scripts/build_graph_dataset.py
+  features: [topo, size]  # feature sets from mitonet.graph_feats: size | components | graph | topo | all
+                          # every listed set is trained and reported separately
+  split: {val: 0.2, test: 0.2}            # whole FOVs per split, stratified by stage
+  split_file: null        # frozen split: path, auto (= <dataset>/splits.json) or null (fresh split above)
+
+models: [tree, mlp]       # which classifiers to train: tree | mlp
+
+tree:
+  max_depth: [2, 3, 4, 6, null]           # chosen on the validation split
+  min_samples_leaf: [2, 5, 10]
+  class_weight: balanced
+
+model:                    # MLP with a classification head (mitonet.nn.HeuristicMLP)
+  hidden: 64
+  layers: 2
+  dropout: 0.3
+
+train:
+  epochs: 100
+  batch_size: 32
+  optimizer: adamw        # adamw | adam | sgd
+  lr: 0.003
+  momentum: 0.9           # sgd only
+  nesterov: true          # sgd only
+  betas: [0.9, 0.999]     # adam / adamw only
+  weight_decay: 0.0001
+  scheduler: cosine       # cosine | plateau | none
+  patience: 30            # early stopping on validation balanced accuracy
+  class_weighted_loss: true
+  label_smoothing: 0.0
+  grad_clip: null
+
+log:
+  wandb: false            # or pass --wandb
+  project: mitonet

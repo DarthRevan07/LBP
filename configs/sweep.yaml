@@ -1,0 +1,31 @@
+# Resolution sweep (docs/SPEC_resolution_sweep.md). Read by scripts/run_resolution_sweep.py and analyze_sweep.py.
+voxel_um: 0.108333          # from manifest scale_micron, not TIFF metadata
+fwhm_native_um: {axial: 0.80, lateral: 0.25}
+psf_voxels_k1: 35           # psf_volume_um3(1) = 35 * voxel_um^3 ~ 0.0445 um^3
+
+grid:   # reduced by the owner 2026-11-28: 3 blur levels x 3 connectivities, rest at r0
+  k: [1.0, 1.4, 2.0]
+  tau: [0.5]
+  s: [1]
+  conn: [6, 18, 26]
+  min_psf: [0]
+  channel: [struct]
+reference: {k: 1.0, tau: 0.5, s: 1, conn: 26, min_psf: 0, channel: struct}
+stress: false     # conn 6 is now part of the grid
+volpres: false    # volume-preserving variant off for this run
+run_cells: matched   # only matched treated cells + their drawn controls
+
+# cell volume, decided by the owner 2026-11-28. max_controls: seeded draw per treated cell (caps bootstrap cost)
+matching: {variable: MEM_shape_volume, tol: 0.05, min_matches: 10, max_controls: 10}
+summary: median   # theta = exp(median log rho), the report's summary; geomean also reported
+bootstrap: {B: 500, seed: 20261128}
+subsample: {max_cells_per_stage: 100, seed: 20261128, budget_hours: 10}
+n_jobs: 10
+graphs: {min_tip_length_um: 0.5, junction_radius_um: 0.3}   # graph_from_mask defaults
+metrics: [n_comp, N_eff]   # graph metrics are added once graph_cells.parquet exists
+
+paths:
+  cells_csv: report/mito_exploration/tomm20_cells.csv
+  manifest: data/allen/manifest.csv
+  downloads: data/allen/downloads
+  out: outputs/sweep

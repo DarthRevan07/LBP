@@ -1,0 +1,28 @@
+# DeepSets controls on mitochondria-only node inputs: what does message passing add?
+# Same split and training schedule as the mitochondria-only GAT (configs/learn/gat_ph.yaml). Edges are never read.
+#   .lbp/bin/python scripts/run_queue.py --config configs/learn/deepsets.yaml --wandb
+#
+# Precautions
+#   * inputs: no coordinates and no nucleus/membrane features (as every mitochondria-only model)
+#   * flat (pieces: false) = a pure bag of nodes; "pieces" knows which piece each node belongs to (connectivity)
+#   * compact_mito's 6 topology node features (betweenness, piece length, ...) are computed from the graph: the
+#     "local6" variant drops them, so nothing about connectivity is left in the input
+#   * sum pooling keeps node counts (the GCN failure mode is avoided)
+name: ds
+parallel: 2
+threads_per_job: 3
+common: {data.dataset: outputs/learn/datasets/full, data.split_file: auto, "data.node_features": "[compact_mito]",
+         embedding.use_coords: false, model.arch: deepsets, model.hidden: 128, model.layers: 2, model.dropout: 0.2,
+         model.pieces: false, train.epochs: 200, train.batch_size: 32, train.lr: 0.005, train.warmup_epochs: 10,
+         train.patience: 60, train.grad_clip: auto}
+bases:
+  ds: {config: configs/learn/gat.yaml, set: {}}
+jobs:
+  flat:          {base: ds, set: {}}
+  flat_local6:   {base: ds, set: {"data.node_features": "[local]"}}
+  pieces:        {base: ds, set: {model.pieces: true}}
+  flat_counts:   {base: ds, set: {model.extras: counts}}
+  flat_all:      {base: ds, set: {model.extras: descriptors_all}}
+  flat_desc:     {base: ds, set: {model.extras: descriptors}}
+  flat_ph:       {base: ds, set: {model.extras: ph}}
+  flat_descph:   {base: ds, set: {model.extras: descriptors+ph}}

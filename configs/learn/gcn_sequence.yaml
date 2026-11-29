@@ -1,0 +1,10 @@
+# GCN training sequence: each entry is configs/learn/gcn_v2.yaml plus its overrides, trained one after another
+# on the same frozen split. Results go to runs/gnn/<name>_<time>/ and a table to runs/sequence/<name>_<time>/.
+#   .lbp/bin/python scripts/run_sequence.py --config configs/learn/gcn_sequence.yaml [--only gcn_L2] [--dry-run]
+
+name: gcn_seq
+base: configs/learn/gcn_v2.yaml
+runs:
+  gcn_L2: {}                                            # main candidate: 2 layers, dropout 0.1, lr 0.01, 200 epochs
+  gcn_L1: {model.layers: 1}                             # one hop: does message passing help at all?
+  gcn_L2_mean: {model.cell_pool: mean}                  # same, but pooled values no longer scale with cell size

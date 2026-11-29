@@ -1,0 +1,17 @@
+# Feature-vector axis for the graph models: mitochondria-only GNN readout + a cell-level vector
+# (full descriptors incl. cell volume | PH | descriptors + PH). Seed 0. The descriptors-only (hybrid_*) and GAT PH
+# runs live in configs/learn/diagnostics.yaml and configs/learn/gat_ph.yaml.
+name: fv
+parallel: 2
+threads_per_job: 3
+common: {data.dataset: outputs/learn/datasets/full, data.split_file: auto, "data.node_features": "[compact_mito]",
+         embedding.use_coords: false}
+bases:
+  gcn: {config: configs/learn/gcn_v2.yaml, set: {}}
+  gat: {config: configs/learn/gat.yaml, set: {model.layers: 2, model.dropout: 0.2, train.epochs: 200, train.batch_size: 32,
+                                             train.lr: 0.005, train.warmup_epochs: 10, train.patience: 60, train.grad_clip: auto}}
+jobs:
+  gcn_all:    {base: gcn, set: {model.extras: descriptors_all}}
+  gcn_ph:     {base: gcn, set: {model.extras: ph}}
+  gcn_descph: {base: gcn, set: {model.extras: descriptors+ph}}
+  gat_all:    {base: gat, set: {model.extras: descriptors_all}}

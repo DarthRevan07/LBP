@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{The feature-vector axis: test balanced accuracy (chance 0.17) for each cell-level feature vector. Tree and MLP see only the vector; the graph models see the mitochondria-only graph and the vector appended to their readout (last column: graph alone); DeepSets encodes each node on its own and pools them without any message passing, the control for what connectivity adds (one seed). Full descriptors add cell volume (from the membrane) to the mitochondrial descriptors; PH: the 62 persistent-homology summaries. Mean $\pm$ s.d.\ over three seeds; superscript: seeds finished so far. Italic: in progress. Bold: best vector for each model.}
+\label{tab:featvec}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+& (i) full & (ii) mito & (iii) & (iv) mito desc. & graph \\
+Model & descriptors & descriptors & PH & + PH & alone \\
+\midrule
+Tree & 0.43 & 0.41 & \textbf{0.49} & 0.46 & -- \\
+MLP & 0.52 $\pm$ 0.01 & 0.48 $\pm$ 0.02 & 0.53 $\pm$ 0.02 & \textbf{0.56} $\pm$ 0.04 & -- \\
+GCN graph + & 0.48$^{1/3}$ & 0.47$^{1/3}$ & 0.47$^{1/3}$ & \textbf{0.54}$^{1/3}$ & 0.36$^{1/3}$ \\
+GAT graph + & 0.53$^{1/3}$ & 0.50$^{1/3}$ & 0.49 & \textbf{0.54} $\pm$ 0.01 & 0.50 $\pm$ 0.02 \\
+DeepSets nodes + & \textit{running} & \textbf{0.48} & \textit{running} & \textit{running} & 0.47 \\
+\bottomrule
+\end{tabular}
+\end{table}
