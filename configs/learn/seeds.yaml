@@ -1,0 +1,118 @@
+# Seeds 1 and 2 for every single-run graph-model cell (seed 0 lives in the ablation / diag / fv queues).
+#   .lbp/bin/python scripts/run_queue.py --config configs/learn/seeds.yaml --wandb
+name: seeds
+parallel: 3
+threads_per_job: 4
+common:
+  data.dataset: outputs/learn/datasets/full
+  data.split_file: auto
+  data.node_features: '[compact_mito]'
+  embedding.use_coords: false
+bases:
+  gcn:
+    config: configs/learn/gcn_v2.yaml
+    set: {}
+  gat:
+    config: configs/learn/gat.yaml
+    set:
+      model.layers: 2
+      model.dropout: 0.2
+      train.epochs: 200
+      train.batch_size: 32
+      train.lr: 0.005
+      train.warmup_epochs: 10
+      train.patience: 60
+      train.grad_clip: auto
+jobs:
+  gcn_mito_s1:
+    base: gcn
+    set:
+      run.seed: 1
+  gcn_arr_s1:
+    base: gcn
+    set:
+      embedding.use_coords: true
+      embedding.coord_frame: mito
+      run.seed: 1
+  gat_arr_s1:
+    base: gat
+    set:
+      embedding.use_coords: true
+      embedding.coord_frame: mito
+      run.seed: 1
+  gcn_desc_s1:
+    base: gcn
+    set:
+      model.extras: descriptors
+      run.seed: 1
+  gat_desc_s1:
+    base: gat
+    set:
+      model.extras: descriptors
+      run.seed: 1
+  gcn_all_s1:
+    base: gcn
+    set:
+      model.extras: descriptors_all
+      run.seed: 1
+  gat_all_s1:
+    base: gat
+    set:
+      model.extras: descriptors_all
+      run.seed: 1
+  gcn_ph_s1:
+    base: gcn
+    set:
+      model.extras: ph
+      run.seed: 1
+  gcn_descph_s1:
+    base: gcn
+    set:
+      model.extras: descriptors+ph
+      run.seed: 1
+  gcn_mito_s2:
+    base: gcn
+    set:
+      run.seed: 2
+  gcn_arr_s2:
+    base: gcn
+    set:
+      embedding.use_coords: true
+      embedding.coord_frame: mito
+      run.seed: 2
+  gat_arr_s2:
+    base: gat
+    set:
+      embedding.use_coords: true
+      embedding.coord_frame: mito
+      run.seed: 2
+  gcn_desc_s2:
+    base: gcn
+    set:
+      model.extras: descriptors
+      run.seed: 2
+  gat_desc_s2:
+    base: gat
+    set:
+      model.extras: descriptors
+      run.seed: 2
+  gcn_all_s2:
+    base: gcn
+    set:
+      model.extras: descriptors_all
+      run.seed: 2
+  gat_all_s2:
+    base: gat
+    set:
+      model.extras: descriptors_all
+      run.seed: 2
+  gcn_ph_s2:
+    base: gcn
+    set:
+      model.extras: ph
+      run.seed: 2
+  gcn_descph_s2:
+    base: gcn
+    set:
+      model.extras: descriptors+ph
+      run.seed: 2

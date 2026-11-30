@@ -1,0 +1,36 @@
+# Information-source ablation: what does each model get from the mitochondria alone, from their arrangement, and
+# from the nucleus / membrane? Every model keeps exactly its paper hyperparameters; only the input changes.
+#   .lbp/bin/python scripts/run_ablation.py --config configs/learn/ablation.yaml [--only gat] [--seeds 0 1 2] [--wandb]
+#
+# Tiers
+#   mito       mitochondrial network only. Tree/MLP: network descriptors + mitochondrial volume.
+#              GCN/GAT: 12 node descriptors (local + topology), no coordinates.
+#   mito_arr   + spatial arrangement of the network, still mitochondria only: coordinates in the skeleton's own frame
+#              (centroid, principal axes, RMS radius). Graph models only.
+#   full       + nucleus and membrane: 6 context features, nucleus-centred cell-frame coordinates (graph models) /
+#              cell volume (tree, MLP). = the runs in the paper.
+
+name: ablation
+dataset: outputs/learn/datasets/full
+seeds: [0]
+
+heuristic:
+  config: configs/learn/heuristic.yaml
+  overrides: {train.batch_size: 64}
+  features: {mito: [mito], full: [all], reference: [topo, size]}   # one run trains every listed set
+
+gnn:
+  gcn:
+    config: configs/learn/gcn_v2.yaml
+    overrides: {}
+  gat:
+    config: configs/learn/gat.yaml
+    overrides: {model.layers: 2, model.dropout: 0.2, train.epochs: 200, train.batch_size: 32, train.lr: 0.005,
+                train.warmup_epochs: 10, train.patience: 60, train.grad_clip: auto}
+  tiers:
+    mito:     {data.node_features: "[compact_mito]", embedding.use_coords: false}
+    mito_arr: {data.node_features: "[compact_mito]", embedding.use_coords: true, embedding.coord_frame: mito}
+    full:     {data.node_features: "[compact]", embedding.use_coords: true, embedding.coord_frame: cell}
+  reuse:      # finished runs with identical settings (seed 0); delete a line to retrain
+    gcn/full: runs/gnn/gcn_L2_20261129-165601
+    gat/full: runs/gnn/full_gat_v2_20261129-170940

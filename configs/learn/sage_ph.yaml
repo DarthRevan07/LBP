@@ -1,0 +1,100 @@
+# GraphSAGE on mitochondria-only graphs with the feature-vector axis (same settings as the GAT queues).
+#   split 1: graph alone, + mito descriptors, + PH, + mito descriptors + PH, seeds 0-2 (12 runs)
+#   split 2: + mito descriptors + PH, seeds 0-2 (3 runs)
+#   .lbp/bin/python scripts/run_queue.py --config configs/learn/sage_ph.yaml --wandb
+name: sage_ph
+parallel: 3
+threads_per_job: 4
+common:
+  data.dataset: outputs/learn/datasets/full
+  data.split_file: auto
+  data.node_features: '[compact_mito]'
+  embedding.use_coords: false
+bases:
+  sage:
+    config: configs/learn/sage.yaml
+    set:
+      model.layers: 2
+      model.dropout: 0.2
+      train.epochs: 200
+      train.batch_size: 32
+      train.lr: 0.005
+      train.warmup_epochs: 10
+      train.patience: 60
+      train.grad_clip: auto
+jobs:
+  sage_none_s0:
+    base: sage
+    set:
+      run.seed: 0
+  sage_descriptors_s0:
+    base: sage
+    set:
+      run.seed: 0
+      model.extras: descriptors
+  sage_ph_s0:
+    base: sage
+    set:
+      run.seed: 0
+      model.extras: ph
+  sage_descriptors_ph_s0:
+    base: sage
+    set:
+      run.seed: 0
+      model.extras: descriptors+ph
+  sage_none_s1:
+    base: sage
+    set:
+      run.seed: 1
+  sage_descriptors_s1:
+    base: sage
+    set:
+      run.seed: 1
+      model.extras: descriptors
+  sage_ph_s1:
+    base: sage
+    set:
+      run.seed: 1
+      model.extras: ph
+  sage_descriptors_ph_s1:
+    base: sage
+    set:
+      run.seed: 1
+      model.extras: descriptors+ph
+  sage_none_s2:
+    base: sage
+    set:
+      run.seed: 2
+  sage_descriptors_s2:
+    base: sage
+    set:
+      run.seed: 2
+      model.extras: descriptors
+  sage_ph_s2:
+    base: sage
+    set:
+      run.seed: 2
+      model.extras: ph
+  sage_descriptors_ph_s2:
+    base: sage
+    set:
+      run.seed: 2
+      model.extras: descriptors+ph
+  sage_descriptors_ph_split2_s0:
+    base: sage
+    set:
+      run.seed: 0
+      data.split_file: outputs/learn/datasets/full/splits_seed1.json
+      model.extras: descriptors+ph
+  sage_descriptors_ph_split2_s1:
+    base: sage
+    set:
+      run.seed: 1
+      data.split_file: outputs/learn/datasets/full/splits_seed1.json
+      model.extras: descriptors+ph
+  sage_descriptors_ph_split2_s2:
+    base: sage
+    set:
+      run.seed: 2
+      data.split_file: outputs/learn/datasets/full/splits_seed1.json
+      model.extras: descriptors+ph

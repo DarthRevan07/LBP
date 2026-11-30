@@ -1,0 +1,57 @@
+# Full training run: build the dataset, freeze one train/val/test split, then train the decision tree, the MLP,
+# the GCN and the GAT on exactly the same cells.
+#
+#   .lbp/bin/python scripts/run_full.py                                       # everything below
+#   .lbp/bin/python scripts/run_full.py --steps split heuristic              # only some steps
+#   .lbp/bin/python scripts/run_full.py --set models.gat.overrides.train.lr=0.001
+#   tensorboard --logdir runs
+#
+# Steps that already ran are reused: the dataset if it exists with the same build settings, the split if
+# splits.json exists for the same cells (pass --resplit to make a new one on purpose).
+
+run:
+  name: full
+  seed: 0
+  device: cpu               # applied to every model: auto | mps (Apple silicon GPU) | cuda | cpu
+  out: runs                 # runs/full/<name>_<time>/summary.*, per-model runs under runs/heuristic and runs/gnn
+
+dataset:
+  name: full                # outputs/learn/datasets/<name>
+  per_stage: {M0: 1500}     # cap per stage (seeded draw); unlisted stages keep all their cells. null = every cell
+  max_per_fov: null         # cap per field of view; null = no cap
+  setting: k1_t0.5_s1_c26_m0_struct   # native resolution, 26-connectivity
+  seed: 0
+  n_jobs: 8
+
+split:                      # frozen once, written to outputs/learn/datasets/<name>/splits.json
+  val: 0.15
+  test: 0.15
+  seed: 0                   # whole fields of view per split, stratified by stage
+
+features:
+  heuristic: [topo, size]   # per-cell feature sets for tree + MLP (topo = network descriptors, size = volumes only)
+  node: [compact]           # node features for GCN + GAT (18 de-duplicated local + topology + context)
+
+models:                     # base config + overrides for each model; disable one with enabled: false
+  heuristic:                # decision tree + MLP (one script trains both; pick with models: [tree, mlp])
+    enabled: true
+    config: configs/learn/heuristic.yaml
+    overrides:
+      train: {epochs: 100, batch_size: 64, optimizer: adamw, lr: 0.003, weight_decay: 0.0001, patience: 30}
+      model: {hidden: 64, layers: 2, dropout: 0.3}
+  gcn:
+    enabled: true
+    config: configs/learn/gcn.yaml
+    overrides:
+      train: {epochs: 100, batch_size: 32, optimizer: adamw, lr: 0.003, weight_decay: 0.0001, patience: 30}
+      model: {hidden: 128, layers: 3, dropout: 0.3, cell_pool: sum}
+  gat:
+    enabled: true
+    config: configs/learn/gat.yaml
+    overrides:
+      train: {epochs: 100, batch_size: 32, optimizer: adamw, lr: 0.003, weight_decay: 0.0001, patience: 30}
+      model: {hidden: 128, layers: 3, heads: 8, dropout: 0.4, cell_pool: sum}
+
+log:
+  wandb: false              # or pass --wandb
+  project: mitonet

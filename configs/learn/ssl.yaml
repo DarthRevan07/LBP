@@ -1,0 +1,64 @@
+# Self-supervised cell-graph embeddings: two views per cell, VICReg (+ masked-node reconstruction).
+# No stage label is read during training. Cells in the frozen val/test split are held out of training.
+#   .lbp/bin/python scripts/train_ssl.py --config configs/learn/ssl.yaml [--epochs 50 --set views.removal_mode=drop]
+#   .lbp/bin/python scripts/eval_ssl.py runs/ssl/<run>          # probe, kNN, UMAP + HDBSCAN, confounds
+#   tensorboard --logdir runs/ssl
+
+run:
+  name: ssl
+  seed: 0
+  device: cpu
+  out: runs
+
+data:
+  dataset: outputs/learn/datasets/ssl          # scripts/build_ssl_dataset.py (all cells, k = 1, 1.4, 2)
+  holdout_split: outputs/learn/datasets/full/splits.json   # its val + test cells are never trained on
+  clean_setting: k1_t0.5_s1_c26_m0_struct      # the view used to compute embeddings after training
+
+views:
+  inputs: mito              # mito: mitochondria only (6 node features, own-frame coords) | full: + nucleus/membrane context
+  settings: null            # null = every stored resolution (k = 1, 1.4, 2); [k1_t0.5_s1_c26_m0_struct] = no resolution views
+  node_removal: [0.1, 0.2, 0.3]
+  removal_mode: tips        # tips (keep pieces and cycles) | drop (any node: cuts the network)
+  feature_mask: [0.15, 0.25]
+  rotate: true
+
+sampling:                   # label-free: oversample cells in sparse regions of the current embedding
+  cells_per_epoch: 2048
+  density_alpha: 0.5        # weight ~ (distance to k-th neighbour)^alpha; 0 = uniform
+  density_k: 10
+  refresh_every: 5          # epochs between recomputing the weights
+
+model:
+  emb_dim: 64
+  hidden: 128
+  dropout: 0.1
+  cell_pool: mean           # mean (size-independent) | sum | attention | max
+  pieces: true
+  use_coords: true
+  projector_dim: 512
+
+loss:
+  lam: 25.0                 # invariance
+  mu: 25.0                  # variance
+  nu: 1.0                   # covariance
+  recon_weight: 1.0         # masked-node reconstruction (0 = VICReg only)
+
+train:
+  epochs: 150
+  batch_size: 128           # cells per batch (x2 views); VICReg needs a large batch for its covariance estimate
+  optimizer: adamw
+  lr: 0.001
+  weight_decay: 0.0001
+  betas: [0.9, 0.999]
+  scheduler: cosine
+  warmup_epochs: 10
+  grad_clip: auto
+  grad_clip_factor: 2.0
+
+eval:
+  monitor_every: 10         # epochs between label-free diagnostics (effective rank, per-dim std) + val linear probe
+
+log:
+  wandb: false
+  project: mitonet

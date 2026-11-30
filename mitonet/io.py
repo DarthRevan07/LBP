@@ -13,27 +13,32 @@ import numpy as np
 from .types import MitoGraph
 
 
-def load_allen_crop_seg(path: str | Path, channel: str | int = "struct") -> tuple[np.ndarray, tuple[float, float, float]]:
+ALLEN_SEG_CHANNELS = ("dna", "membrane", "membrane_roof", "struct", "struct_roof")
+ALLEN_VOXEL_UM = 0.108333  # manifest scale_micron; the TIFF physical sizes are not trusted
+
+
+def load_allen_crop_seg(path: str | Path, channel: str | int = "struct", voxel_um: float = ALLEN_VOXEL_UM,
+                        return_all: bool = False):
     """Load one Allen WTC-11 single-cell segmentation crop and return the mitochondria mask.
 
-    Returns
-    -------
-    mask : (Z, Y, X) bool array, True on mitochondria (TOMM20 structure segmentation).
-    voxel_size_um : (dz, dy, dx).
+    Returns (mask, voxel_size_um) with mask a (Z, Y, X) bool array and voxel_size_um = (dz, dy, dx);
+    with return_all=True, (dict channel_name -> bool mask, voxel_size_um) for all five channels.
 
-    Hints
-    -----
-    * `pip install bioio bioio-ome-tiff`; then `img = bioio.BioImage(path)`.
-      `img.channel_names` tells you which channel is the structure segmentation --
-      CHECK IT on the first file rather than assuming an index, and assert it in code.
-    * `img.physical_pixel_sizes` gives (Z, Y, X) in um. The cvapipe_analysis code uses
-      0.108 um for these crops; assert you get the same value, or find out why not.
-    * `img.get_image_data("ZYX", C=c)` returns a single channel.
-    * The crop also contains the cell-membrane and DNA segmentations. Keep the membrane
-      channel around (return it optionally): you will want cell volume to normalise
-      mitochondrial mass in the ergodicity analysis (mass is a nuisance covariate).
+    The crops are ZCYX uint8 0/255. Their OME metadata names the channels only "C:0".."C:4", so the
+    names cannot be asserted from the file; the order is the dataset's documented one,
+    (dna, membrane, membrane_roof, struct, struct_roof). Voxel size comes from the manifest
+    (scale_micron = 0.108333 um isotropic), not from the TIFF.
     """
-    raise NotImplementedError
+    import tifffile
+
+    arr = tifffile.imread(str(path))
+    if arr.ndim != 4 or arr.shape[1] != len(ALLEN_SEG_CHANNELS):
+        raise ValueError(f"{path}: expected ZCYX with {len(ALLEN_SEG_CHANNELS)} channels, got shape {arr.shape}")
+    vox = (voxel_um, voxel_um, voxel_um)
+    if return_all:
+        return {name: arr[:, i] > 0 for i, name in enumerate(ALLEN_SEG_CHANNELS)}, vox
+    c = ALLEN_SEG_CHANNELS.index(channel) if isinstance(channel, str) else int(channel)
+    return arr[:, c] > 0, vox
 
 
 def load_nellie_timeseries(path: str | Path) -> tuple[np.ndarray, tuple[float, float, float], float]:
