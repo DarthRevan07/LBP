@@ -28,6 +28,7 @@ Red: branches; navy: junctions; orange: tips; grey: mitochondrial surface; blue:
 | GAT | **0.78** | 0.50 ± 0.02 |
 | MLP · mito descriptors + PH | — | **0.56 ± 0.04** |
 | GAT · graph + mito descriptors + PH | — | 0.54 ± 0.01 |
+| GraphSAGE · graph + mito descriptors + PH | — | 0.53 ± 0.01 |
 | DeepSets (no message passing) · + descriptors + PH | — | 0.52 |
 
 <sub>"Full context" models also see where each node sits relative to the nucleus and cell membrane. "Mitochondria only" models see only mitochondrial features. Values are mean ± s.d. over 3 seeds where shown, otherwise a single run. The two descriptor + PH MLP and GAT rows hold on a second split with different fields of view: 0.57 and 0.53.</sub>
@@ -36,6 +37,16 @@ Red: branches; navy: junctions; orange: tips; grey: mitochondrial surface; blue:
 2. **The models use the wiring, but don't need it.** Shuffling node features or removing edges at test time drops the trained models to chance. Yet DeepSets, which never reads an edge, matches the GAT.
 3. **Persistent homology adds information that counts can't.** Spacing between mitochondrial pieces and the scale at which loops form give the best mitochondria-only result, on both splits.
 4. **The unsupervised embedding finds a weak structure.** It shows an interphase-to-mitosis axis that is not explained by cell size: ARI 0.09 (p = 0.001), linear probe 0.37.
+
+## Do learned representations cluster by stage?
+
+<p align="center"><img src="docs/figures/fig_umap_grid.png" width="100%" alt="UMAP of cell embeddings for eight models"></p>
+<p align="center"><sub>UMAP of the cell embeddings from eight trained models, coloured by stage. Titles give two scores on held-out cells: kNN stage agreement (chance 0.17) and the ARI between HDBSCAN clusters and stages.
+Only the full-context GAT forms one branch per stage. Every mitochondria-only model, with or without message passing, descriptors or PH, shows only a coarse interphase-to-mitosis gradient.</sub></p>
+
+```bash
+python scripts/embed_clusters.py --runs runs/gnn/<run_a> runs/gnn/<run_b> --labels "model A" "model B" --name my_comparison
+```
 
 ## Persistent homology of the skeleton
 
