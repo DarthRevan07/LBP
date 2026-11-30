@@ -1,14 +1,17 @@
-# mitonet: mitochondrial networks across mitosis
+# MitoNet: Mitochondrial Network Morphologies across mitosis
 
+**Fusion and fission drive morphologies. Are there characteristic morphological representations across cell populations? Can we learn them?**
 **Can the shape of a cell's mitochondrial network tell you where the cell is in mitosis?**
+**What features are most informative? Which information consolidation/learning mechanism (decision trees/MLPs/graphs)?**
 
-This repository turns 3D mitochondrial segmentations of human iPS cells (Allen WTC-11, TOMM20) into skeleton graphs. It then classifies six cell-cycle stages from them using several kinds of model:
+
+This repository turns 3D mitochondrial segmentations of human iPS cells (Allen WTC-11, TOMM20) into skeleton graphs, accounting for imaging/sampling artefacts. It then classifies six cell-cycle stages from them using several kinds of models/feature descriptors:
 
 - hand-crafted network descriptors with a decision tree and an MLP;
 - graph neural networks (GCN, GAT, GraphSAGE);
 - DeepSets, a control with no message passing;
-- persistent homology of the 3D skeleton;
-- an unsupervised graph encoder.
+- Persistent Homology of the 3D skeleton;
+- An unsupervised (contrastive) graph encoder.
 
 <p align="center">
   <img src="docs/figures/fig_stage_graphs_3.png" width="92%" alt="Mitochondrial skeleton graphs of three cells">
