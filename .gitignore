@@ -40,3 +40,6 @@ third_party/
 Claude outputs/
 .DS_Store
 .ipynb_checkpoints/
+
+# paper sources are kept locally, not on GitHub
+report/

@@ -116,12 +116,16 @@ def build(cfg, feat_dim):
         gnn = GCN(weighted=m.get("weighted", True), **common)
     elif m["arch"] == "gat":
         gnn = GAT(heads=m["heads"], edge_dim=m.get("edge_dim", 4), **common)
+    elif m["arch"] == "sage":
+        from mitonet.nn.sage import GraphSAGE
+
+        gnn = GraphSAGE(aggr=m.get("aggr", "mean"), **common)
     elif m["arch"] == "deepsets":  # no message passing: edges are never read
         from mitonet.nn.deepsets import DeepSets
 
         gnn = DeepSets(e["dim"], len(STAGES), m["hidden"], m["layers"], m["dropout"], pieces=m.get("pieces", False))
     else:
-        raise ValueError(f"model.arch must be gcn, gat or deepsets, got {m['arch']}")
+        raise ValueError(f"model.arch must be gcn, gat, sage or deepsets, got {m['arch']}")
     model = EmbedThenGNN(emb, gnn)
     if cfg.get("_extra_dim"):
         model = ExtrasHead(model, gnn.readout.out_dim, cfg["_extra_dim"], len(STAGES), m.get("head_hidden", 64), m["dropout"])
